@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FHIR ValueSet Viewer</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%94%A5%3C/text%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --surface: #ffffff;
+    --text: #1c2430;
+    --muted: #5b6675;
+    --border: #dde2e8;
+    --accent: #e8443a;      /* Health Samurai red */
+    --accent-soft: #fdeceb;
+    --code-bg: #f0f2f5;
+    --shadow: 0 1px 3px rgba(16, 24, 40, .08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12161c;
+      --surface: #1a2029;
+      --text: #e6eaf0;
+      --muted: #98a3b3;
+      --border: #2c3440;
+      --accent: #f0655c;
+      --accent-soft: #3a2422;
+      --code-bg: #232b36;
+      --shadow: 0 1px 3px rgba(0, 0, 0, .4);
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 24px 16px 64px; }
+
+  header { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 4px; }
+  header h1 { font-size: 26px; margin: 0; }
+  header .server {
+    font-size: 13px; color: var(--muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  .subtitle { color: var(--muted); font-size: 14px; margin: 0 0 20px; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: var(--shadow);
+    padding: 16px 18px;
+    margin-bottom: 20px;
+  }
+
+  form.lookup { display: flex; gap: 8px; flex-wrap: wrap; }
+  form.lookup input[type="text"] {
+    flex: 1 1 380px;
+    padding: 9px 12px;
+    font-size: 14px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg);
+    color: var(--text);
+  }
+  form.lookup input[type="text"]:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+  button {
+    padding: 9px 18px;
+    font-size: 14px;
+    font-weight: 600;
+    border: none;
+    border-radius: 8px;
+    background: var(--accent);
+    color: #fff;
+    cursor: pointer;
+  }
+  button:hover { filter: brightness(1.08); }
+  .hint { font-size: 12.5px; color: var(--muted); margin: 8px 0 0; }
+  .hint code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+
+  h2 { font-size: 16px; margin: 0 0 10px; }
+  ul.examples { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 16px; }
+  ul.examples a {
+    display: block; padding: 6px 8px; border-radius: 6px;
+    color: var(--accent); text-decoration: none; font-size: 14px;
+  }
+  ul.examples a:hover { background: var(--accent-soft); }
+  ul.examples .canonical { display: block; color: var(--muted); font-size: 11.5px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  #result:empty { display: none; }
+  .meta-grid { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; font-size: 14px; margin: 10px 0 0; }
+  .meta-grid dt { color: var(--muted); }
+  .meta-grid dd { margin: 0; word-break: break-all; }
+  .badge {
+    display: inline-block; font-size: 12px; font-weight: 600;
+    padding: 2px 10px; border-radius: 99px; vertical-align: 2px;
+    background: var(--accent-soft); color: var(--accent);
+  }
+  .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 16px 0 10px; }
+  .toolbar input {
+    flex: 1 1 220px; padding: 7px 11px; font-size: 14px;
+    border: 1px solid var(--border); border-radius: 8px;
+    background: var(--bg); color: var(--text);
+  }
+  .toolbar .count { font-size: 13px; color: var(--muted); white-space: nowrap; }
+  a.raw { font-size: 13px; color: var(--accent); white-space: nowrap; }
+
+  .table-scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+  th, td { text-align: left; padding: 7px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  tr:last-child td { border-bottom: none; }
+  th { background: var(--code-bg); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); position: sticky; top: 0; }
+  td.code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: nowrap; }
+  td.system { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; color: var(--muted); word-break: break-all; }
+
+  .status { padding: 14px 18px; border-radius: 10px; font-size: 14px; margin-bottom: 20px; }
+  .status.loading { background: var(--surface); border: 1px solid var(--border); color: var(--muted); }
+  .status.error { background: var(--accent-soft); border: 1px solid var(--accent); }
+  .status.error pre { white-space: pre-wrap; word-break: break-word; font-size: 12.5px; margin: 8px 0 0; }
+
+  .spinner {
+    display: inline-block; width: 14px; height: 14px; margin-right: 8px;
+    border: 2px solid var(--border); border-top-color: var(--accent);
+    border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -2px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  footer { margin-top: 32px; font-size: 12.5px; color: var(--muted); }
+  footer a { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>FHIR ValueSet Viewer</h1>
+    <span class="server" id="server-label"></span>
+  </header>
+  <p class="subtitle">Expand and browse FHIR ValueSets from the Health Samurai terminology server.</p>
+
+  <div class="card">
+    <form class="lookup" id="lookup-form">
+      <input type="text" id="uri-input" placeholder="http://hl7.org/fhir/ValueSet/vaccine-code"
+             autocomplete="off" spellcheck="false" aria-label="ValueSet canonical URL">
+      <button type="submit">Expand</button>
+    </form>
+    <p class="hint">
+      Paste a canonical ValueSet URI (e.g. <code>http://hl7.org/fhir/ValueSet/vaccine-code</code>),
+      a versioned canonical (<code>&hellip;|4.0.1</code>), or a full <code>$expand</code> request URL.
+    </p>
+  </div>
+
+  <div class="card" id="examples-card">
+    <h2>Example ValueSets</h2>
+    <ul class="examples" id="examples"></ul>
+  </div>
+
+  <div id="status"></div>
+  <div id="result"></div>
+
+  <footer>
+    Requests go to <a id="server-link" href="#" rel="noopener"></a> via
+    <code>ValueSet/$expand?url=&hellip;</code>. Link to any ValueSet directly with
+    <code>#url=&lt;canonical&gt;</code>.
+  </footer>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var DEFAULT_SERVER = 'https://tx.health-samurai.io/fhir';
+
+  var EXAMPLES = [
+    { title: 'Vaccine Administered (CVX)', url: 'http://hl7.org/fhir/ValueSet/vaccine-code' },
+    { title: 'Administrative Gender', url: 'http://hl7.org/fhir/ValueSet/administrative-gender' },
+    { title: 'Marital Status', url: 'http://hl7.org/fhir/ValueSet/marital-status' },
+    { title: 'Condition Clinical Status', url: 'http://hl7.org/fhir/ValueSet/condition-clinical' },
+    { title: 'Condition Verification Status', url: 'http://hl7.org/fhir/ValueSet/condition-ver-status' },
+    { title: 'Observation Status', url: 'http://hl7.org/fhir/ValueSet/observation-status' },
+    { title: 'AllergyIntolerance Clinical Status', url: 'http://hl7.org/fhir/ValueSet/allergyintolerance-clinical' },
+    { title: 'Encounter Status', url: 'http://hl7.org/fhir/ValueSet/encounter-status' },
+    { title: 'MedicationRequest Status', url: 'http://hl7.org/fhir/ValueSet/medicationrequest-status' },
+    { title: 'Immunization Status', url: 'http://hl7.org/fhir/ValueSet/immunization-status' },
+    { title: 'Contact Point System', url: 'http://hl7.org/fhir/ValueSet/contact-point-system' },
+    { title: 'Address Use', url: 'http://hl7.org/fhir/ValueSet/address-use' }
+  ];
+
+  var statusEl = document.getElementById('status');
+  var resultEl = document.getElementById('result');
+  var inputEl = document.getElementById('uri-input');
+  var currentFetch = 0;
+
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function getServer() {
+    var params = new URLSearchParams(location.hash.replace(/^#/, ''));
+    var s = params.get('server');
+    return (s || DEFAULT_SERVER).replace(/\/+$/, '');
+  }
+
+  // Accept a bare canonical, a versioned canonical (url|version), or a full
+  // $expand request URL and normalize to { url, version }.
+  function parseFhirUri(raw) {
+    var input = (raw || '').trim();
+    if (!input) return null;
+    if (/[?&]url=/.test(input)) {
+      try {
+        var u = new URL(input);
+        var target = u.searchParams.get('url');
+        if (target) {
+          return { url: target, version: u.searchParams.get('valueSetVersion') || null };
+        }
+      } catch (e) { /* fall through to canonical handling */ }
+    }
+    var version = null;
+    var pipe = input.indexOf('|');
+    if (pipe !== -1) {
+      version = input.slice(pipe + 1) || null;
+      input = input.slice(0, pipe);
+    }
+    return { url: input, version: version };
+  }
+
+  function expandRequestUrl(parsed) {
+    var q = new URLSearchParams();
+    q.set('url', parsed.url);
+    if (parsed.version) q.set('valueSetVersion', parsed.version);
+    return getServer() + '/ValueSet/$expand?' + q.toString();
+  }
+
+  function setStatus(html, cls) {
+    statusEl.innerHTML = html ? '<div class="status ' + cls + '">' + html + '</div>' : '';
+  }
+
+  function operationOutcomeText(oo) {
+    if (!oo || !oo.issue) return '';
+    return oo.issue.map(function (i) {
+      var d = i.diagnostics || (i.details && i.details.text) || i.code || '';
+      return '[' + (i.severity || 'error') + '] ' + d;
+    }).join('\n');
+  }
+
+  function renderExpansion(vs, requestUrl) {
+    var exp = vs.expansion || {};
+    var contains = exp.contains || [];
+    var total = exp.total != null ? exp.total : contains.length;
+
+    var meta = '';
+    function row(label, value, mono) {
+      if (value == null || value === '') return;
+      meta += '<dt>' + esc(label) + '</dt><dd>' + (mono ? '<code>' : '') + esc(value) + (mono ? '</code>' : '') + '</dd>';
+    }
+    row('Canonical URL', vs.url, true);
+    row('Version', vs.version);
+    row('Publisher', vs.publisher);
+    row('Description', vs.description);
+    row('Expanded at', exp.timestamp);
+
+    var html =
+      '<div class="card">' +
+        '<h2>' + esc(vs.title || vs.name || vs.url || 'ValueSet') + ' ' +
+          (vs.status ? '<span class="badge">' + esc(vs.status) + '</span>' : '') +
+        '</h2>' +
+        '<dl class="meta-grid">' + meta + '</dl>' +
+        '<div class="toolbar">' +
+          '<input type="search" id="filter" placeholder="Filter codes… (' + total + ' concepts)" aria-label="Filter concepts">' +
+          '<span class="count" id="row-count"></span>' +
+          '<a class="raw" href="' + esc(requestUrl) + '" target="_blank" rel="noopener">raw JSON ↗</a>' +
+        '</div>';
+
+    if (!contains.length) {
+      html += '<p class="hint">The expansion contains no concepts' +
+        (exp.total > 0 ? ' (the server returned a limited expansion — total is ' + exp.total + ')' : '') + '.</p></div>';
+      resultEl.innerHTML = html;
+      return;
+    }
+
+    html += '<div class="table-scroll"><table><thead><tr>' +
+      '<th>Code</th><th>Display</th><th>System</th>' +
+      '</tr></thead><tbody>';
+    for (var i = 0; i < contains.length; i++) {
+      var c = contains[i];
+      html += '<tr>' +
+        '<td class="code">' + esc(c.code) + '</td>' +
+        '<td>' + esc(c.display) + '</td>' +
+        '<td class="system">' + esc(c.system) + (c.version ? '<br>' + esc(c.version) : '') + '</td>' +
+        '</tr>';
+    }
+    html += '</tbody></table></div></div>';
+    resultEl.innerHTML = html;
+
+    var filter = document.getElementById('filter');
+    var countEl = document.getElementById('row-count');
+    var rows = resultEl.querySelectorAll('tbody tr');
+    function applyFilter() {
+      var q = filter.value.trim().toLowerCase();
+      var shown = 0;
+      for (var j = 0; j < rows.length; j++) {
+        var hit = !q || rows[j].textContent.toLowerCase().indexOf(q) !== -1;
+        rows[j].style.display = hit ? '' : 'none';
+        if (hit) shown++;
+      }
+      countEl.textContent = q ? shown + ' / ' + rows.length : rows.length + ' concepts';
+    }
+    filter.addEventListener('input', applyFilter);
+    applyFilter();
+  }
+
+  function expand(rawUri, pushHash) {
+    var parsed = parseFhirUri(rawUri);
+    if (!parsed) return;
+
+    inputEl.value = parsed.url + (parsed.version ? '|' + parsed.version : '');
+    if (pushHash) {
+      var hash = new URLSearchParams();
+      hash.set('url', parsed.url + (parsed.version ? '|' + parsed.version : ''));
+      var srv = getServer();
+      if (srv !== DEFAULT_SERVER) hash.set('server', srv);
+      // Guard so the hashchange listener does not re-trigger this expansion.
+      suppressHashChange = true;
+      location.hash = hash.toString();
+    }
+
+    var requestUrl = expandRequestUrl(parsed);
+    var fetchId = ++currentFetch;
+    resultEl.innerHTML = '';
+    setStatus('<span class="spinner"></span>Expanding <code>' + esc(parsed.url) + '</code> …', 'loading');
+
+    fetch(requestUrl, { headers: { 'Accept': 'application/fhir+json' } })
+      .then(function (res) {
+        return res.json().then(function (body) { return { res: res, body: body }; })
+          .catch(function () { return { res: res, body: null }; });
+      })
+      .then(function (r) {
+        if (fetchId !== currentFetch) return;
+        var body = r.body;
+        if (!r.res.ok || !body || body.resourceType !== 'ValueSet') {
+          var detail = body && body.resourceType === 'OperationOutcome'
+            ? operationOutcomeText(body)
+            : 'HTTP ' + r.res.status + ' ' + r.res.statusText;
+          setStatus('<strong>Could not expand this ValueSet.</strong><pre>' + esc(detail) + '</pre>', 'error');
+          return;
+        }
+        setStatus('');
+        renderExpansion(body, requestUrl);
+      })
+      .catch(function (err) {
+        if (fetchId !== currentFetch) return;
+        setStatus('<strong>Request failed.</strong><pre>' + esc(err && err.message || err) + '</pre>', 'error');
+      });
+  }
+
+  // --- wiring ---
+
+  document.getElementById('lookup-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    expand(inputEl.value, true);
+  });
+
+  var examplesEl = document.getElementById('examples');
+  examplesEl.innerHTML = EXAMPLES.map(function (ex) {
+    return '<li><a href="#url=' + encodeURIComponent(ex.url) + '">' + esc(ex.title) +
+      '<span class="canonical">' + esc(ex.url) + '</span></a></li>';
+  }).join('');
+
+  var serverLabel = document.getElementById('server-label');
+  var serverLink = document.getElementById('server-link');
+  function refreshServerUi() {
+    serverLabel.textContent = getServer();
+    serverLink.textContent = getServer();
+    serverLink.href = getServer();
+  }
+
+  var suppressHashChange = false;
+  function handleHash() {
+    refreshServerUi();
+    var params = new URLSearchParams(location.hash.replace(/^#/, ''));
+    var url = params.get('url');
+    if (url) expand(url, false);
+  }
+  window.addEventListener('hashchange', function () {
+    if (suppressHashChange) { suppressHashChange = false; return; }
+    handleHash();
+  });
+
+  refreshServerUi();
+  handleHash();
+})();
+</script>
+</body>
+</html>
