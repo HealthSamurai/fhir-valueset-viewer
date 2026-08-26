@@ -38,7 +38,7 @@
     color: var(--text);
     line-height: 1.5;
   }
-  .wrap { max-width: 960px; margin: 0 auto; padding: 24px 16px 64px; }
+  .wrap { max-width: 1104px; margin: 0 auto; padding: 24px 16px 64px; }
 
   header { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 4px; }
   header h1 { font-size: 26px; margin: 0; }
@@ -79,7 +79,12 @@
     color: #fff;
     cursor: pointer;
   }
-  button:hover { filter: brightness(1.08); }
+  button:hover:not(:disabled) { filter: brightness(1.08); }
+  button:disabled {
+    background: var(--border);
+    color: var(--muted);
+    cursor: not-allowed;
+  }
   .hint { font-size: 12.5px; color: var(--muted); margin: 8px 0 0; }
   .hint code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; font-size: 12px; }
 
@@ -116,7 +121,7 @@
   tr:last-child td { border-bottom: none; }
   th { background: var(--code-bg); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); position: sticky; top: 0; }
   td.code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: nowrap; }
-  td.system { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; color: var(--muted); word-break: break-all; }
+  td.system { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; color: var(--muted); white-space: nowrap; }
 
   .status { padding: 14px 18px; border-radius: 10px; font-size: 14px; margin-bottom: 20px; }
   .status.loading { background: var(--surface); border: 1px solid var(--border); color: var(--muted); }
@@ -146,7 +151,7 @@
     <form class="lookup" id="lookup-form">
       <input type="text" id="uri-input" placeholder="http://hl7.org/fhir/ValueSet/vaccine-code"
              autocomplete="off" spellcheck="false" aria-label="ValueSet canonical URL">
-      <button type="submit">Expand</button>
+      <button type="submit" id="expand-btn" disabled>Expand</button>
     </form>
     <p class="hint">
       Paste a canonical ValueSet URI (e.g. <code>http://hl7.org/fhir/ValueSet/vaccine-code</code>),
@@ -193,7 +198,12 @@
   var statusEl = document.getElementById('status');
   var resultEl = document.getElementById('result');
   var inputEl = document.getElementById('uri-input');
+  var expandBtn = document.getElementById('expand-btn');
   var currentFetch = 0;
+
+  function refreshExpandBtn() {
+    expandBtn.disabled = !inputEl.value.trim();
+  }
 
   function esc(s) {
     return String(s == null ? '' : s)
@@ -320,6 +330,7 @@
     if (!parsed) return;
 
     inputEl.value = parsed.url + (parsed.version ? '|' + parsed.version : '');
+    refreshExpandBtn();
     if (pushHash) {
       var hash = new URLSearchParams();
       hash.set('url', parsed.url + (parsed.version ? '|' + parsed.version : ''));
@@ -365,6 +376,7 @@
     e.preventDefault();
     expand(inputEl.value, true);
   });
+  inputEl.addEventListener('input', refreshExpandBtn);
 
   var examplesEl = document.getElementById('examples');
   examplesEl.innerHTML = EXAMPLES.map(function (ex) {
